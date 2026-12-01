@@ -62,9 +62,20 @@ jobs:
           fi
           cat app/DSH.entitlements
 
-      - name: Build iSH-ARM64 emulator and verify fakefsify
+      - name: Build iSH-ARM64 emulator with libarchive tools
         run: |
-          make emulator
+          set -euxo pipefail
+          LIBARCHIVE_PREFIX="$(brew --prefix libarchive)"
+          export PKG_CONFIG_PATH="$LIBARCHIVE_PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          export CPPFLAGS="-I$LIBARCHIVE_PREFIX/include ${CPPFLAGS:-}"
+          export LDFLAGS="-L$LIBARCHIVE_PREFIX/lib ${LDFLAGS:-}"
+          pkg-config --modversion libarchive
+          rm -rf ish-arm64/build-arm64-release
+          meson setup ish-arm64/build-arm64-release ish-arm64 \
+            -Dguest_arch=arm64 --buildtype=release -Dkernel=ish
+          meson configure ish-arm64/build-arm64-release
+          ninja -C ish-arm64/build-arm64-release
+          test -x ish-arm64/build-arm64-release/ish
           test -x ish-arm64/build-arm64-release/tools/fakefsify
           test -x ish-arm64/build-arm64-release/tools/unfakefsify
 
