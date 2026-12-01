@@ -41,6 +41,10 @@ if [ ! -f "$WORK/fakefs/meta.db" ] || [ ! -f "$WORK/.gcc-ready" ]; then
     echo "== preparing gcc fakefs (one-off)"
     rm -rf "$WORK/fakefs" "$WORK/.gcc-ready"
     "$ISH_BUILD/tools/fakefsify" "$ALPINE_TARBALL" "$WORK/fakefs"
+    echo "== uname hostname bounds regression (before apk)"
+    out="$(guest 'uname -a')"
+    echo "$out" | sed 's/^/     /'
+    grep -Eq '^Linux .+ aarch64' <<<"$out" || { echo "uname regression: guest failed before apk bootstrap"; exit 2; }
     guest 'echo nameserver 8.8.8.8 > /etc/resolv.conf; apk add --no-progress gcc musl-dev >/dev/null 2>&1 && echo gcc-ok' | grep -q gcc-ok && touch "$WORK/.gcc-ready"
 fi
 [ -f "$WORK/.gcc-ready" ] || { echo "could not install gcc in the guest"; exit 2; }
