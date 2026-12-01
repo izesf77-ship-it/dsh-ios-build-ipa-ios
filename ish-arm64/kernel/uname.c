@@ -23,7 +23,7 @@ void do_uname(struct uname *uts) {
 
     memset(uts, 0, sizeof(struct uname));
     strcpy(uts->system, "Linux");
-    strcpy(uts->hostname, hostname);
+    // The host nodename can be 255 bytes (macOS), while the guest UTS field is\n    // only UNAME_LENGTH bytes. Never copy it with strcpy: apk/busybox call\n    // uname() during bootstrap and an oversized host name corrupts the host.\n    snprintf(uts->hostname, sizeof(uts->hostname), "%s", hostname);
     strcpy(uts->release, "4.20.69-ish");
     snprintf(uts->version, sizeof(uts->version), "%s %s %s", uname_version, __DATE__, __TIME__);
 #if defined(GUEST_ARM64)
