@@ -39,6 +39,11 @@ log "Create fakefs"
 rm -rf fakefs
 "$ISH_BUILD/tools/fakefsify" "$ALPINE_TARBALL" fakefs
 
+log "Smoke-test guest uname before Alpine bootstrap"
+uname_output="$(ish -c 'uname -a')"
+printf '%s\n' "$uname_output"
+printf '%s\n' "$uname_output" | grep -Eq '^Linux .+ aarch64' || die "guest uname smoke test failed"
+
 log "Stage DeepSeek Harness ${DSH_VERSION} for linux/arm64/musl"
 rm -rf stage && mkdir stage
 cp "$ROOT/rootfs/staging/package.json" stage/
