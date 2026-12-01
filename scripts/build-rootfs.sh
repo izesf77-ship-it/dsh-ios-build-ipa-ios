@@ -58,16 +58,16 @@ apk update >/dev/null
 apk add --no-progress python3 make g++ bash git curl openssh-client ca-certificates libstdc++ libgcc tar xz 2>&1 | tail -1
 NODE_ARCHIVE="node-v${NODE_VERSION}-linux-arm64-musl.tar.gz"
 NODE_BASE="https://unofficial-builds.nodejs.org/download/release/v${NODE_VERSION}"
-curl -fsSL "${NODE_BASE}/${NODE_ARCHIVE}" -o /tmp/node.tar.gz
-curl -fsSL "${NODE_BASE}/SHASUMS256.txt" -o /tmp/SHASUMS256.txt
-grep " ${NODE_ARCHIVE}$" /tmp/SHASUMS256.txt | sha256sum -c -
+curl -fsSL "\${NODE_BASE}/\${NODE_ARCHIVE}" -o /tmp/node.tar.gz
+curl -fsSL "\${NODE_BASE}/SHASUMS256.txt" -o /tmp/SHASUMS256.txt
+grep " \${NODE_ARCHIVE}$" /tmp/SHASUMS256.txt | sha256sum -c -
 mkdir -p /usr/local
 tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1
 rm -f /tmp/node.tar.gz /tmp/SHASUMS256.txt
 export PATH="/usr/local/bin:/usr/bin:/bin"
 node --version
 npm --version
-test "$(node -p 'process.platform + "/" + process.arch')" = "linux/arm64"
+test "\$(node -p 'process.platform + "/" + process.arch')" = "linux/arm64"
 EOF
 
 log "Guest phase 2: install node_modules + polyfills + overlay"
@@ -104,7 +104,7 @@ dsh --version
 dsh web --help >/dev/null
 apk del --no-progress python3 make g++ >/dev/null 2>&1 || true
 rm -rf /root/.npm /root/.cache /var/cache/apk/* /tmp/* /usr/local/lib/node_modules/node-pty/build/Release/obj.target
-echo "guest node: $(node -v), dsh: $(dsh --version)"
+echo "guest node: \$(node -v), dsh: \$(dsh --version)"
 du -sh /usr/local/lib/node_modules
 EOF
 
