@@ -21,7 +21,6 @@ concurrency:
 
 jobs:
   build:
-    # This is the Xcode 27 Apple-Silicon runner label used by this project.
     runs-on: xcode-27
     timeout-minutes: 90
 
@@ -45,6 +44,7 @@ jobs:
           brew update
           brew install meson ninja lld
           gem install xcodeproj --no-document
+          export PATH="$(brew --prefix lld)/bin:$(brew --prefix)/bin:$PATH"
           echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
           command -v ld.lld
