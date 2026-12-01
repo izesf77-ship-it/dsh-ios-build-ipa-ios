@@ -10,6 +10,7 @@ on:
       - "ish-arm64/**"
       - "rootfs/**"
       - "scripts/**"
+      - "tests/**"
       - "Makefile"
 
 permissions:
