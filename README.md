@@ -82,7 +82,7 @@ stock dsh web UI.</sub>
 
 **Prerequisites:** macOS on Apple Silicon, Xcode 27, iOS/iPadOS 16 or later, `brew install meson ninja lld`.
 (`ld.lld` builds the guest VDSO; without it the guest cannot run),
-Node.js 24.22.3 (linux/arm64-musl) + npm, the `xcodeproj` Ruby gem (`gem install xcodeproj`, or
+Node.js ≥ 24.22.3 + npm (host; the guest musl runtime is downloaded by the build script), the `xcodeproj` Ruby gem (`gem install xcodeproj`, or
 CocoaPods), an Apple developer team for device signing.
 
 Because the app reads Apple Health, it needs the `com.apple.developer.healthkit`
