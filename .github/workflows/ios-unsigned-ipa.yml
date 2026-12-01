@@ -16,17 +16,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: dsh-ios-unsigned-ipa-${{ github.ref }}
+  group: dsh-ios-unsigned-ipa-v2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: xcode-27
-    timeout-minutes: 90
+    # macos-15 is the GitHub-hosted runner used by the independently verified
+    # successful DSH iOS IPA build. Avoid the custom xcode-27 runner queue.
+    runs-on: macos-15
+    timeout-minutes: 120
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: recursive
 
@@ -36,25 +38,45 @@ jobs:
           uname -m
           xcodebuild -version
           ruby --version
-          node --version
-          npm --version
+          node --version || true
+          npm --version || true
 
-      - name: Install build tools
+      - name: Install build tools and Node.js 24
         run: |
           brew update
-          brew install meson ninja lld
-          gem install xcodeproj --no-document
-          export PATH="$(brew --prefix lld)/bin:$(brew --prefix)/bin:$PATH"
+          brew install meson ninja lld libarchive node@24
           echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix node@24)/bin" >> "$GITHUB_PATH"
+          export PATH="$(brew --prefix lld)/bin:$(brew --prefix node@24)/bin:$(brew --prefix)/bin:$PATH"
+          sudo gem install xcodeproj --no-document
           command -v ld.lld
           command -v meson
           command -v ninja
+          node --version
+          npm --version
 
-      - name: Build iSH-ARM64 emulator and Alpine root filesystem
+      - name: Remove HealthKit entitlement for sideload compatibility
+        run: |
+          if [ -f app/DSH.entitlements ]; then
+            /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.healthkit" app/DSH.entitlements 2>/dev/null || true
+          fi
+          cat app/DSH.entitlements
+
+      - name: Build iSH-ARM64 emulator and verify fakefsify
         run: |
           make emulator
+          test -x ish-arm64/build-arm64-release/tools/fakefsify
+          test -x ish-arm64/build-arm64-release/tools/unfakefsify
+
+      - name: Build Alpine rootfs with current DeepSeek Harness
+        env:
+          DSH_VERSION: 0.2.3-alpha.3
+          NODE_VERSION: 24.23.0
+        run: |
           make rootfs
+          test -s build/root.tar.gz
+          ls -lh build/root.tar.gz
+          shasum -a 256 build/root.tar.gz
 
       - name: Generate Xcode project
         run: make project
@@ -66,8 +88,8 @@ jobs:
             -project DSH.xcodeproj \
             -scheme DSH \
             -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath "$PWD/build/DerivedData" \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -79,19 +101,22 @@ jobs:
           set -euo pipefail
           APP_PATH="$PWD/build/DerivedData/Build/Products/Release-iphoneos/DSH.app"
           test -d "$APP_PATH"
+          rm -rf build/ipa Payload DSH-unsigned.ipa
           mkdir -p build/ipa/Payload
           cp -R "$APP_PATH" build/ipa/Payload/DSH.app
-          /usr/bin/ditto -c -k --sequesterRsrc --keepParent build/ipa/Payload build/DSH-unsigned.ipa
+          ditto -c -k --sequesterRsrc --keepParent build/ipa/Payload build/DSH-unsigned.ipa
+          test -s build/DSH-unsigned.ipa
           ls -lh build/DSH-unsigned.ipa
           shasum -a 256 build/DSH-unsigned.ipa | tee build/DSH-unsigned.ipa.sha256
 
       - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
-          name: DSHIOS-unsigned-IPA
+          name: DSHIOS-unsigned-IPA-latest
           path: |
             build/DSH-unsigned.ipa
             build/DSH-unsigned.ipa.sha256
             build/xcodebuild.log
+            build/root.tar.gz.sha256
           if-no-files-found: error
           retention-days: 14
