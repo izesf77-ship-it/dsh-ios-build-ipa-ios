@@ -22,7 +22,7 @@ die() { printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
 filter() { sed '/expose_wasm/d'; }
 
 ish() {
-    "$ISH_BUILD/ish" -f "$WORK/fakefs" /bin/sh 2>&1 | filter
+    "$ISH_BUILD/ish" -f "$WORK/fakefs" /bin/sh "$@" 2>&1 | filter
 }
 
 [ -x "$ISH_BUILD/ish" ] || die "iSH CLI not built. Run make emulator"
