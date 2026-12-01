@@ -79,6 +79,9 @@ jobs:
           test -x ish-arm64/build-arm64-release/tools/fakefsify
           test -x ish-arm64/build-arm64-release/tools/unfakefsify
 
+      - name: Run iSH emulator regression tests
+        run: make test-emu
+
       - name: Build Alpine rootfs with current DeepSeek Harness
         env:
           DSH_VERSION: 0.2.3-alpha.3
@@ -88,6 +91,9 @@ jobs:
           test -s build/root.tar.gz
           ls -lh build/root.tar.gz
           shasum -a 256 build/root.tar.gz
+
+      - name: Run bundled Harness integration tests
+        run: make test-rootfs
 
       - name: Generate Xcode project
         run: make project
