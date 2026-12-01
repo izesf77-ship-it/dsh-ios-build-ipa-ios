@@ -27,6 +27,9 @@ void do_uname(struct uname *uts) {
     // only UNAME_LENGTH bytes. Never copy it with strcpy: apk/busybox call
     // uname() during bootstrap and an oversized host name corrupts the host.
     snprintf(uts->hostname, sizeof(uts->hostname), "%s", hostname);
+    strcpy(uts->release, "4.20.69-ish");
+    snprintf(uts->version, sizeof(uts->version), "%s %s %s", uname_version, __DATE__, __TIME__);
+#if defined(GUEST_ARM64)
     strcpy(uts->arch, "aarch64");
 #else
     strcpy(uts->arch, "i686");
