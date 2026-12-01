@@ -45,6 +45,11 @@ if [ ! -f "$WORK/fakefs/meta.db" ] || [ ! -f "$WORK/.gcc-ready" ]; then
 fi
 [ -f "$WORK/.gcc-ready" ] || { echo "could not install gcc in the guest"; exit 2; }
 
+echo "== uname hostname bounds regression"
+out="$(guest 'uname -a')"
+echo "$out" | sed 's/^/     /'
+check "uname returns safely with bounded hostname" grep -Eq '^Linux .+ aarch64' <<<"$out"
+
 echo "== NEON conversion instructions"
 "$ISH_BUILD/ish" -f "$WORK/fakefs" /bin/sh -c 'cat > /tmp/neon.c' < "$HERE/emu/neon_convert_test.c"
 out="$(guest 'cd /tmp && gcc -O1 -o neon neon.c -lm 2>&1 && ./neon')"
