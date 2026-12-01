@@ -1,8 +1,8 @@
 {
   "name": "dsh-ios-rootfs-staging",
   "private": true,
-  "description": "Pins the @deepseek-ai/dsh tree that build-rootfs.sh installs into the guest (linux/arm64/musl).",
+  "description": "Pins the @deepseek-ai/dsh tree bundled into the iSH iOS guest (linux/arm64/musl).",
   "dependencies": {
-    "@deepseek-ai/dsh": "0.1.0-rc.7"
+    "@deepseek-ai/dsh": "0.2.3-alpha.3"
   }
 }
