@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: dsh-ios-unsigned-ipa-v2-${{ github.ref }}
+  group: dsh-ios-unsigned-ipa-v3-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
