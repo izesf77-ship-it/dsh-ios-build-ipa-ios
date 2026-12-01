@@ -20,7 +20,7 @@
 
 <p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/iOS%20%7C%20iPadOS-16%2B-blue">
-  <img alt="Guest" src="https://img.shields.io/badge/guest-Alpine%203.21%20%C2%B7%20Node%2022%20%C2%B7%20dsh%200.1-1f6feb">
+  <img alt="Guest" src="https://img.shields.io/badge/guest-Alpine%203.21%20%C2%B7%20Node%2024.22.3%20%C2%B7%20dsh%200.2.3-alpha.3-1f6feb">
   <img alt="Tests" src="https://img.shields.io/badge/tests-emu%20%C2%B7%20rootfs%20%C2%B7%20XCTest%20%C2%B7%20XCUITest-success">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-green"></a>
 </p>
@@ -31,7 +31,7 @@
 > If you would like to try it, please download the source and build it yourself.
 
 DSHIOS is a native iOS app that embeds the [iSH-ARM64](ish-arm64) userspace Linux
-emulator, boots a bundled Alpine Linux image with Node.js 22 and
+emulator, boots a bundled Alpine Linux image with Node.js 24.22.3 and
 `@deepseek-ai/dsh`, supervises `dsh web`, and shows the harness's own web UI in
 a `WKWebView`. The agent loop, sessions, tools and the shell all run on the
 device. Model requests use the standard DeepSeek API configured in the harness.
@@ -59,7 +59,7 @@ stock dsh web UI.</sub>
 
 ## Features
 
-- **Standard DeepSeek API** — Alpine 3.21, Node 22 and dsh run inside the app;
+- **Standard DeepSeek API** — Alpine 3.21, Node 24.22.3 and dsh run inside the app;
   model inference uses DeepSeek's API and the harness manages its API key.
 - **The real harness UI** — dsh's own web app served on loopback: sessions,
   workspaces, tools, permission presets, settings.
@@ -82,7 +82,7 @@ stock dsh web UI.</sub>
 
 **Prerequisites:** macOS on Apple Silicon, Xcode 27, iOS/iPadOS 16 or later, `brew install meson ninja lld`.
 (`ld.lld` builds the guest VDSO; without it the guest cannot run),
-Node.js ≥ 20 + npm, the `xcodeproj` Ruby gem (`gem install xcodeproj`, or
+Node.js 24.22.3 (linux/arm64-musl) + npm, the `xcodeproj` Ruby gem (`gem install xcodeproj`, or
 CocoaPods), an Apple developer team for device signing.
 
 Because the app reads Apple Health, it needs the `com.apple.developer.healthkit`
@@ -95,7 +95,7 @@ without it.)
 ```bash
 git clone https://github.com/everettjf/dsh-ios.git && cd dsh-ios
 make emulator        # iSH-ARM64 CLI + fakefsify (used to build and test the guest image)
-make rootfs          # build/root.tar.gz — Alpine + Node 22 + dsh (~81 MB, ~6 min, needs network)
+make rootfs          # build/root.tar.gz — Alpine + Node 24.22.3 + dsh (~81 MB, ~6 min, needs network)
 open DSH.xcodeproj   # DSH scheme → your iPad → set the team → Run
 ```
 
@@ -130,7 +130,7 @@ prompted; it is stored with the harness settings in the guest.
   pass-through host sockets, so the loopback port dsh listens on is reachable
   from the app's web view (and Safari).
 - **Guest image.** `scripts/build-rootfs.sh` builds `root.tar.gz` **on the Mac
-  inside the same emulator**: Alpine minirootfs → `apk add nodejs npm …` → the
+  inside the same emulator**: Alpine minirootfs → `apk add build tools … → Node.js 24.22.3 (musl)` → the
   pinned npm tree from `rootfs/staging` (installed on the host for
   linux/arm64/musl) → `node-pty` rebuilt for musl → overlay → exported with
   `unfakefsify`. `rootfs/overlay` holds the entry point `dsh-serve`, the guest

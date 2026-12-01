@@ -68,7 +68,7 @@ check "root.tar.gz imports via fakefsify" test -f "$WORK/fakefs/meta.db"
 echo "== guest sanity"
 guest 'node -v; dsh --version; dsh-selftest' > "$WORK/sanity.txt"
 sed 's/^/     /' "$WORK/sanity.txt"
-check "node >= 22.19 in guest" grep -Eq '^v(22\.(19|[2-9][0-9])|2[3-9]|[3-9][0-9])' "$WORK/sanity.txt"
+check "Node.js 24.22.3 in guest" grep -qx 'v24.22.3' "$WORK/sanity.txt"
 check "dsh 0.2.3-alpha.3 in guest" grep -Eq '^0\.2\.3-alpha\.3
 check "dsh-selftest passes"     grep -q 'SELFTEST OK' "$WORK/sanity.txt"
 check "sharp keeps musl arm64 runtime" test -d "$WORK/fakefs/data/usr/local/lib/node_modules/@img/sharp-linuxmusl-arm64"

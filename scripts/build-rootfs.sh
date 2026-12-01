@@ -10,7 +10,7 @@ ISH_SRC="${ISH_SRC:-$ROOT/ish-arm64}"
 ISH_BUILD="${ISH_BUILD:-$ISH_SRC/build-arm64-release}"
 WORK="${WORK:-$ROOT/build/rootfs-work}"
 OUT="${OUT:-$ROOT/build/root.tar.gz}"
-NODE_VERSION="${NODE_VERSION:-24.23.0}"
+NODE_VERSION="${NODE_VERSION:-24.22.3}"
 
 ALPINE_VER=3.21
 ALPINE_TARBALL="alpine-minirootfs-${ALPINE_VER}.0-aarch64.tar.gz"

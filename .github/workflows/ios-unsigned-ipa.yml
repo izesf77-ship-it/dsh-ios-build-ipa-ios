@@ -85,7 +85,7 @@ jobs:
       - name: Build Alpine rootfs with current DeepSeek Harness
         env:
           DSH_VERSION: 0.2.3-alpha.3
-          NODE_VERSION: 24.23.0
+          NODE_VERSION: 24.22.3
         run: |
           make rootfs
           test -s build/root.tar.gz
