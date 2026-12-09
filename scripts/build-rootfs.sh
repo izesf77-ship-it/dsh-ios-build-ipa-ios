@@ -84,14 +84,15 @@ apk update >/dev/null
 # libgcc/libstdc++ are what the musl Node build links against; the minirootfs
 # does not ship them, so install before probing node.
 apk add --no-progress libgcc libstdc++ ca-certificates tar xz 2>&1 | tail -1
-export PATH="/usr/local/bin:/usr/bin:/bin"
+export PATH="/usr/local/bin:/usr/sbin:/sbin:/usr/bin:/bin"
 node --version
 npm --version
 test "$(node -p 'process.platform + "/" + process.arch')" = "linux/arm64"
 apk add --no-progress python3 make g++ bash git curl openssh-client 2>&1 | tail -1
+command -v apk >/dev/null && command -v g++ >/dev/null
 GUEST_EOF
-[ -x fakefs/data/usr/local/bin/node ] || die "node is missing from the guest image"
-[ -x fakefs/data/usr/local/bin/npm ] || die "npm is missing from the guest image"
+[ -f fakefs/data/usr/local/bin/node ] || die "node is missing from the guest image"
+[ -f fakefs/data/usr/local/lib/node_modules/npm/bin/npm-cli.js ] || die "npm is missing from the guest image"
 
 log "Guest phase 2: install node_modules + polyfills + overlay"
 rm -rf payload && mkdir -p payload/usr/local/lib payload/lib
@@ -111,7 +112,7 @@ log "Guest phase 3: build node-pty for Node.js ${NODE_VERSION}, profile and smok
 ish <<EOF || die "guest phase 3 failed"
 set -e
 export HOME=/root
-export PATH="/usr/local/bin:/usr/bin:/bin"
+export PATH="/usr/local/bin:/usr/sbin:/sbin:/usr/bin:/bin"
 chmod +x /usr/local/bin/* /usr/local/lib/node_modules/@deepseek-ai/dsh/lib/bin.js
 ln -sf ../lib/node_modules/@deepseek-ai/dsh/lib/bin.js /usr/local/bin/dsh
 cd /usr/local/lib/node_modules/node-pty
