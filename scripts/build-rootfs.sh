@@ -35,9 +35,30 @@ cd "$WORK"
 log "Alpine minirootfs"
 [ -f "$ALPINE_TARBALL" ] || curl -fsSL -o "$ALPINE_TARBALL" "$ALPINE_URL"
 
+# The guest's user-mode network stack reaches the Alpine CDN but not reliably
+# unofficial-builds.nodejs.org (EHOSTUNREACH / truncated transfers), and a
+# failed download used to slip past the guest shell, producing an image with
+# no node at all. Fetch and verify the runtime on the host instead.
+log "Fetch Node.js ${NODE_VERSION} (linux/arm64/musl) on the host"
+NODE_ARCHIVE="node-v${NODE_VERSION}-linux-arm64-musl.tar.gz"
+NODE_BASE="https://unofficial-builds.nodejs.org/download/release/v${NODE_VERSION}"
+[ -s "$NODE_ARCHIVE" ] || curl -fsSL --retry 5 --retry-delay 3 -o "$NODE_ARCHIVE" "$NODE_BASE/$NODE_ARCHIVE"
+[ -s SHASUMS256.txt ] || curl -fsSL --retry 5 --retry-delay 3 -o SHASUMS256.txt "$NODE_BASE/SHASUMS256.txt"
+NODE_SHA="$(awk -v f="$NODE_ARCHIVE" '$2 == f { print $1; exit }' SHASUMS256.txt)"
+[ -n "$NODE_SHA" ] || die "no checksum for $NODE_ARCHIVE in SHASUMS256.txt"
+printf '%s  %s\n' "$NODE_SHA" "$NODE_ARCHIVE" | shasum -a 256 -c - || die "checksum mismatch for $NODE_ARCHIVE"
+
 log "Create fakefs"
-rm -rf fakefs
-"$ISH_BUILD/tools/fakefsify" "$ALPINE_TARBALL" fakefs
+# fakefs only serves the files recorded in its meta.db, so the runtime has to
+# be part of the imported image — dropping it into fakefs/data afterwards is
+# invisible to the guest.
+rm -rf fakefs seed seed.tar.gz
+mkdir -p seed/usr/local
+tar -xzf "$ALPINE_TARBALL" -C seed
+tar -xzf "$NODE_ARCHIVE" -C seed/usr/local --strip-components=1
+COPYFILE_DISABLE=1 tar -czf seed.tar.gz -C seed .
+"$ISH_BUILD/tools/fakefsify" seed.tar.gz fakefs
+rm -rf seed seed.tar.gz
 
 log "Smoke-test guest uname before Alpine bootstrap"
 uname_output="$(ish -c 'uname -a')"
@@ -54,40 +75,18 @@ cp "$ROOT/rootfs/staging/package.json" stage/
 )
 cp stage/package-lock.json "$ROOT/rootfs/staging/package-lock.json"
 
-# The guest's user-mode network stack reaches the Alpine CDN but not reliably
-# the Node.js unofficial-builds host (EHOSTUNREACH / truncated transfers), and
-# a half-downloaded runtime used to slip past `set -e` and produce an image
-# without node at all. Fetch and verify the tarball on the host instead, then
-# hand the guest a local file it only has to unpack.
-log "Fetch Node.js ${NODE_VERSION} (linux/arm64/musl) on the host"
-NODE_ARCHIVE="node-v${NODE_VERSION}-linux-arm64-musl.tar.gz"
-NODE_BASE="https://unofficial-builds.nodejs.org/download/release/v${NODE_VERSION}"
-[ -s "$NODE_ARCHIVE" ] || curl -fsSL --retry 5 --retry-delay 3 -o "$NODE_ARCHIVE" "$NODE_BASE/$NODE_ARCHIVE"
-[ -s SHASUMS256.txt ] || curl -fsSL --retry 5 --retry-delay 3 -o SHASUMS256.txt "$NODE_BASE/SHASUMS256.txt"
-NODE_SHA="$(awk -v f="$NODE_ARCHIVE" '$2 == f { print $1; exit }' SHASUMS256.txt)"
-[ -n "$NODE_SHA" ] || die "no checksum for $NODE_ARCHIVE in SHASUMS256.txt"
-printf '%s  %s\n' "$NODE_SHA" "$NODE_ARCHIVE" | shasum -a 256 -c - || die "checksum mismatch for $NODE_ARCHIVE"
-
-log "Seed the guest with the verified Node.js tarball"
-mkdir -p fakefs/data/tmp
-cp "$NODE_ARCHIVE" fakefs/data/tmp/node.tar.gz
-
-log "Guest phase 1: install base packages and Node.js ${NODE_VERSION}"
-ish <<EOF || die "guest phase 1 failed"
+log "Guest phase 1: install build tools and verify the runtime"
+ish <<'GUEST_EOF' || die "guest phase 1 failed"
 set -e
 echo "nameserver 8.8.8.8" > /etc/resolv.conf
 echo "nameserver 1.1.1.1" >> /etc/resolv.conf
-apk update >/dev/null
-apk add --no-progress python3 make g++ bash git curl openssh-client ca-certificates libstdc++ libgcc tar xz 2>&1 | tail -1
-echo "${NODE_SHA}  /tmp/node.tar.gz" | sha256sum -c -
-mkdir -p /usr/local
-tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1
-rm -f /tmp/node.tar.gz
 export PATH="/usr/local/bin:/usr/bin:/bin"
 node --version
 npm --version
-test "\$(node -p 'process.platform + "/" + process.arch')" = "linux/arm64"
-EOF
+test "$(node -p 'process.platform + "/" + process.arch')" = "linux/arm64"
+apk update >/dev/null
+apk add --no-progress python3 make g++ bash git curl openssh-client ca-certificates libstdc++ libgcc tar xz 2>&1 | tail -1
+GUEST_EOF
 [ -x fakefs/data/usr/local/bin/node ] || die "node is missing from the guest image"
 [ -x fakefs/data/usr/local/bin/npm ] || die "npm is missing from the guest image"
 
