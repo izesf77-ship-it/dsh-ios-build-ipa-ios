@@ -54,26 +54,42 @@ cp "$ROOT/rootfs/staging/package.json" stage/
 )
 cp stage/package-lock.json "$ROOT/rootfs/staging/package-lock.json"
 
+# The guest's user-mode network stack reaches the Alpine CDN but not reliably
+# the Node.js unofficial-builds host (EHOSTUNREACH / truncated transfers), and
+# a half-downloaded runtime used to slip past `set -e` and produce an image
+# without node at all. Fetch and verify the tarball on the host instead, then
+# hand the guest a local file it only has to unpack.
+log "Fetch Node.js ${NODE_VERSION} (linux/arm64/musl) on the host"
+NODE_ARCHIVE="node-v${NODE_VERSION}-linux-arm64-musl.tar.gz"
+NODE_BASE="https://unofficial-builds.nodejs.org/download/release/v${NODE_VERSION}"
+[ -s "$NODE_ARCHIVE" ] || curl -fsSL --retry 5 --retry-delay 3 -o "$NODE_ARCHIVE" "$NODE_BASE/$NODE_ARCHIVE"
+[ -s SHASUMS256.txt ] || curl -fsSL --retry 5 --retry-delay 3 -o SHASUMS256.txt "$NODE_BASE/SHASUMS256.txt"
+NODE_SHA="$(awk -v f="$NODE_ARCHIVE" '$2 == f { print $1; exit }' SHASUMS256.txt)"
+[ -n "$NODE_SHA" ] || die "no checksum for $NODE_ARCHIVE in SHASUMS256.txt"
+printf '%s  %s\n' "$NODE_SHA" "$NODE_ARCHIVE" | shasum -a 256 -c - || die "checksum mismatch for $NODE_ARCHIVE"
+
+log "Seed the guest with the verified Node.js tarball"
+mkdir -p fakefs/data/tmp
+cp "$NODE_ARCHIVE" fakefs/data/tmp/node.tar.gz
+
 log "Guest phase 1: install base packages and Node.js ${NODE_VERSION}"
-ish <<EOF
+ish <<EOF || die "guest phase 1 failed"
 set -e
 echo "nameserver 8.8.8.8" > /etc/resolv.conf
 echo "nameserver 1.1.1.1" >> /etc/resolv.conf
 apk update >/dev/null
 apk add --no-progress python3 make g++ bash git curl openssh-client ca-certificates libstdc++ libgcc tar xz 2>&1 | tail -1
-NODE_ARCHIVE="node-v${NODE_VERSION}-linux-arm64-musl.tar.gz"
-NODE_BASE="https://unofficial-builds.nodejs.org/download/release/v${NODE_VERSION}"
-curl -fsSL "\${NODE_BASE}/\${NODE_ARCHIVE}" -o /tmp/node.tar.gz
-curl -fsSL "\${NODE_BASE}/SHASUMS256.txt" -o /tmp/SHASUMS256.txt
-grep " \${NODE_ARCHIVE}$" /tmp/SHASUMS256.txt | sha256sum -c -
+echo "${NODE_SHA}  /tmp/node.tar.gz" | sha256sum -c -
 mkdir -p /usr/local
 tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1
-rm -f /tmp/node.tar.gz /tmp/SHASUMS256.txt
+rm -f /tmp/node.tar.gz
 export PATH="/usr/local/bin:/usr/bin:/bin"
 node --version
 npm --version
 test "\$(node -p 'process.platform + "/" + process.arch')" = "linux/arm64"
 EOF
+[ -x fakefs/data/usr/local/bin/node ] || die "node is missing from the guest image"
+[ -x fakefs/data/usr/local/bin/npm ] || die "npm is missing from the guest image"
 
 log "Guest phase 2: install node_modules + polyfills + overlay"
 rm -rf payload && mkdir -p payload/usr/local/lib payload/lib
@@ -90,7 +106,7 @@ COPYFILE_DISABLE=1 tar czf payload.tgz -C payload .
 "$ISH_BUILD/ish" -f "$WORK/fakefs" /bin/sh -c 'cd / && tar xzf -' < payload.tgz 2>&1 | filter
 
 log "Guest phase 3: build node-pty for Node.js ${NODE_VERSION}, profile and smoke tests"
-ish <<EOF
+ish <<EOF || die "guest phase 3 failed"
 set -e
 export HOME=/root
 export PATH="/usr/local/bin:/usr/bin:/bin"
@@ -98,7 +114,9 @@ chmod +x /usr/local/bin/* /usr/local/lib/node_modules/@deepseek-ai/dsh/lib/bin.j
 ln -sf ../lib/node_modules/@deepseek-ai/dsh/lib/bin.js /usr/local/bin/dsh
 cd /usr/local/lib/node_modules/node-pty
 rm -rf build prebuilds
-npx --yes node-gyp rebuild --nodedir=/usr/local 2>&1 | tail -1
+# npm ships its own node-gyp; calling it directly keeps the guest off the npm
+# registry (npx would try to download node-gyp, which fails on this network).
+node /usr/local/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js rebuild --nodedir=/usr/local 2>&1 | tail -1
 test -f build/Release/pty.node
 node --expose-internals /usr/local/lib/node_modules/@deepseek-ai/dsh/lib/bin.js --profile web --dump-config >/dev/null
 install -m 0644 /usr/local/share/dsh/cordis.patch.yml /root/.dsh/profiles/web/cordis.patch.yml
@@ -112,6 +130,8 @@ rm -rf /root/.npm /root/.cache /var/cache/apk/* /tmp/* /usr/local/lib/node_modul
 echo "guest node: \$(node -v), dsh: \$(dsh --version)"
 du -sh /usr/local/lib/node_modules
 EOF
+[ -f fakefs/data/usr/local/lib/node_modules/node-pty/build/Release/pty.node ] || die "node-pty did not build in the guest"
+[ -f fakefs/data/root/.dsh/profiles/web/cordis.patch.yml ] || die "guest profile patch missing"
 
 log "Export root.tar.gz"
 rm -f "$OUT"
