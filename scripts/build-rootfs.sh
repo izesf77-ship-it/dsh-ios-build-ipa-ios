@@ -80,12 +80,15 @@ ish <<'GUEST_EOF' || die "guest phase 1 failed"
 set -e
 echo "nameserver 8.8.8.8" > /etc/resolv.conf
 echo "nameserver 1.1.1.1" >> /etc/resolv.conf
+apk update >/dev/null
+# libgcc/libstdc++ are what the musl Node build links against; the minirootfs
+# does not ship them, so install before probing node.
+apk add --no-progress libgcc libstdc++ ca-certificates tar xz 2>&1 | tail -1
 export PATH="/usr/local/bin:/usr/bin:/bin"
 node --version
 npm --version
 test "$(node -p 'process.platform + "/" + process.arch')" = "linux/arm64"
-apk update >/dev/null
-apk add --no-progress python3 make g++ bash git curl openssh-client ca-certificates libstdc++ libgcc tar xz 2>&1 | tail -1
+apk add --no-progress python3 make g++ bash git curl openssh-client 2>&1 | tail -1
 GUEST_EOF
 [ -x fakefs/data/usr/local/bin/node ] || die "node is missing from the guest image"
 [ -x fakefs/data/usr/local/bin/npm ] || die "npm is missing from the guest image"
